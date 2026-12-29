@@ -44,9 +44,7 @@ Pendências conhecidas na remessa: Caixa (header de lote incompleto),
 trailer de lote do Santander (233 posições) e segmento S do Banco do Brasil
 (237 posições).
 
-## Publicar uma versão
+## Desenvolvimento e publicação
 
-1. Aumente `version` no `pyproject.toml`.
-2. Crie uma release no GitHub com a tag da versão (`v0.2.0`).
-
-O GitHub Actions testa, monta e publica no PyPI.
+Estrutura do código, cuidados, inclusão de bancos e passo a passo para publicar
+no PyPI: [AGENTS.md](https://github.com/laddertech/cnab240/blob/main/AGENTS.md).
