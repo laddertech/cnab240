@@ -162,7 +162,8 @@
     },
 
     "21.3R": {
-      "nome": "codigo_ocorrencia_sacado",
+      "nome": "data_limite_pagamento",
+      "nomes_antigos": ["codigo_ocorrencia_sacado"],
       "posicao_inicio": 200,
       "posicao_fim": 207,
       "formato": "num",

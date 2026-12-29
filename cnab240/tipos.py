@@ -3,7 +3,11 @@
 import codecs
 
 from datetime import datetime
+from decimal import Decimal
 from cnab240 import errors
+
+# o numero sequencial do registro no lote tem 5 posicoes
+MAXIMO_REGISTROS_LOTE = 99999
 
 
 class Evento(object):
@@ -91,12 +95,64 @@ class Lote(object):
         if not isinstance(evento, Evento):
             raise TypeError
 
+        # numera so o evento novo: os anteriores ja tem numero
+        evento.atualizar_codigo_registros(self.quantidade_detalhes)
+        if self._codigo:
+            evento.codigo_lote = self._codigo
+
         self._eventos.append(evento)
         self.trailer.quantidade_registros += len(evento)
-        self.atualizar_codigo_registros()        
-        
-        if self._codigo:
-            self.atualizar_codigo_eventos()
+
+    @property
+    def quantidade_detalhes(self):
+        # sem o header e o trailer do lote
+        return self.trailer.quantidade_registros - 2
+
+    def cabe(self, evento):
+        return self.quantidade_detalhes + len(evento) <= MAXIMO_REGISTROS_LOTE
+
+    @property
+    def de_retorno(self):
+        return self.header.servico_operacao == 'T'
+
+    def totais(self):
+        """Totais dos titulos por campo do trailer, para o banco que os pede
+        (``TOTAIS_DO_LOTE`` no modulo do banco). Campo preenchido por quem
+        chama nao entra: vale o que foi informado. Zero e o padrao que a
+        escrita do trailer deixa no campo, e nao um valor informado."""
+        prefixos = getattr(self.banco, 'TOTAIS_DO_LOTE', {})
+        if not prefixos or self.de_retorno:
+            return {}
+
+        somas = {}
+        for evento in self._eventos:
+            prefixo = prefixos.get(getattr(evento, 'carteira_numero', None))
+            if prefixo is not None:
+                quantidade, centavos = somas.get(prefixo, (0, 0))
+                # em centavos, para nao depender da precisao do Decimal
+                somas[prefixo] = (
+                    quantidade + 1,
+                    centavos + int(str(evento.valor_titulo).replace('.', '')))
+
+        campos = {}
+        for prefixo, (quantidade, centavos) in somas.items():
+            campos[prefixo + '_quantidade_titulos'] = quantidade
+            campos[prefixo + '_valor_titulos'] = Decimal(
+                '{0}.{1:02d}'.format(*divmod(centavos, 100)))
+        return {nome: valor for nome, valor in campos.items()
+                if not getattr(self.trailer, nome)}
+
+    def _trailer_str(self):
+        totais = self.totais()
+        anteriores = {nome: getattr(self.trailer, nome) for nome in totais}
+        try:
+            for nome, valor in totais.items():
+                setattr(self.trailer, nome, valor)
+            return str(self.trailer)
+        finally:
+            # nao guarda: a proxima escrita soma de novo
+            for nome, valor in anteriores.items():
+                self.trailer._campos[nome]._valor = valor
 
     def __str__(self):
         if not self._eventos:
@@ -105,7 +161,7 @@ class Lote(object):
         result = list()
         result.append(str(self.header))
         result.extend(str(evento) for evento in self._eventos)
-        result.append(str(self.trailer))
+        result.append(self._trailer_str())
         return '\r\n'.join(result)
 
     def __len__(self):
@@ -216,8 +272,9 @@ class Arquivo(object):
                 if seg_x.necessario():
                     evento.adicionar_segmento(seg_x)
 
-        lote_cobranca = self.encontrar_lote(codigo_evento)
-        
+        # o lote e do servico de cobranca (1), qualquer que seja o movimento
+        lote_cobranca = self.encontrar_lote(1, evento)
+
         if lote_cobranca is None:
             header = self.banco.registros.HeaderLoteCobranca(**self.header.todict())
             trailer = self.banco.registros.TrailerLoteCobranca()
@@ -236,9 +293,17 @@ class Arquivo(object):
         # Incrementar numero de registros no trailer do arquivo
         self.trailer.totais_quantidade_registros += len(evento)
  
-    def encontrar_lote(self, codigo_servico):
+    def encontrar_lote(self, codigo_servico, evento=None):
+        """Lote do servico; com ``evento``, um de remessa em que ele caiba."""
         for lote in self.lotes:
-            if lote.header.servico_servico == codigo_servico:
+            if evento is not None and (
+                    lote.de_retorno or not lote.cabe(evento)):
+                continue
+            servico = lote.header.servico_servico
+            if servico is None:
+                # ainda nao escrito: vale o padrao do spec
+                servico = lote.header._campos['servico_servico'].default
+            if servico == codigo_servico:
                 return lote
  
     def adicionar_lote(self, lote):
@@ -254,9 +319,16 @@ class Arquivo(object):
         # Incrementar numero de registros no trailer do arquivo
         self.trailer.totais_quantidade_registros += len(lote)
 
-    def escrever(self, file_):
-        with open(file_, 'wt') as file:
-            file.write(str(self))
+    def para_bytes(self, encoding='cp1252'):
+        """Conteudo do arquivo com um byte por caractere (ANSI): em UTF-8 a
+        letra acentuada ocupa dois e desloca as posicoes do registro."""
+        return str(self).encode(encoding)
+
+    def escrever(self, file_, encoding='cp1252'):
+        # converte antes de abrir: um erro nao deixa arquivo pela metade
+        conteudo = self.para_bytes(encoding)
+        with open(file_, 'wb') as arquivo:
+            arquivo.write(conteudo)
 
     def __str__(self):
         if not self._lotes:

@@ -22,6 +22,9 @@ class CampoBase(object):
         if self.formato == 'alfa':
             if not isinstance(valor, str):
                 raise errors.TipoError(self, valor)
+            if '\r' in valor or '\n' in valor:
+                # partiria o registro em duas linhas
+                raise errors.TipoError(self, valor)
             if len(valor) > self.digitos:
                 raise errors.NumDigitosExcedidoError(self, valor)
 
@@ -95,6 +98,8 @@ def criar_classe_campo(spec):
         'formato': spec.get('formato', 'alfa'),
         'decimais': spec.get('decimais', 0),
         'default': spec.get('default'),
+        # nomes que o campo ja teve: continuam aceitos na entrada
+        'nomes_antigos': tuple(spec.get('nomes_antigos', ())),
     }
 
     # return type(nome.encode('utf8'), (CampoBase,), attrs)
@@ -110,6 +115,8 @@ class RegistroBase(object):
             campo = Campo()
             campos.update({campo.nome: campo})
             attrs.update({campo.nome: campo})
+            for nome_antigo in campo.nomes_antigos:
+                attrs[nome_antigo] = campo
 
         new_cls = type(cls.__name__, (cls,), attrs)
         # return super(RegistroBase, cls).__new__(new_cls,  *args, **kwargs)
@@ -142,7 +149,16 @@ class RegistroBase(object):
             key.startswith('controle_'),
         ))
 
+        # vieram os dois nomes: vale o atual, em qualquer ordem
+        repetidos = {
+            nome_antigo
+            for campo in self._campos.values() if campo.nome in data_dict
+            for nome_antigo in campo.nomes_antigos
+        }
+
         for key, value in list(data_dict.items()):
+            if key in repetidos:
+                continue
             if hasattr(self, key) and not ignore_fields(key):
                 setattr(self, key, value)
 
