@@ -35,12 +35,12 @@ help: ##@other Lamento, não posso te ajudar mais que isso! =)
 ##
 install: ##@cnab Instalar pacote CNAB240
 	@echo 'Instalando pacote cnab240...'
-	$(if $(shell pip freeze|grep cnab240), @echo 'O pacote já esta instalado!', @python setup.py install)
+	$(if $(shell pip freeze|grep cnab240), @echo 'O pacote já esta instalado!', @pip install .)
 	@hash -r
 
 uninstall: ##@cnab Desinstalar pacote CNAB240
 	@echo 'Desinstalando pacote cnab240...'
-	$(if $(shell pip freeze|grep cnab240), @pip uninstall -y cnab240==0.01, @echo 'O pacote já esta desinstalado!')
+	$(if $(shell pip freeze|grep cnab240), @pip uninstall -y ladder-cnab240, @echo 'O pacote já esta desinstalado!')
 	@hash -r
 
 clear: ##@cnab Remover as pastas; cnab240.egg-info, .tox, build e dist.

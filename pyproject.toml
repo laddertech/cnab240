@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ladder-cnab240"
+version = "0.2.0"
+description = "Geração de remessa e leitura de retorno de cobrança no padrão CNAB 240"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE.md"]
+authors = [{name = "Tracy Web Technologies"}]
+maintainers = [{name = "Fábio Thomaz", email = "fabio@ladder.dev.br"}]
+keywords = ["cnab", "cnab240", "febraban", "boleto", "remessa", "retorno", "sicoob"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Financial",
+]
+
+[project.urls]
+Repository = "https://github.com/laddertech/cnab240"
+
+[tool.setuptools.packages.find]
+include = ["cnab240*"]
+
+[tool.setuptools.package-data]
+"cnab240.bancos" = ["*/specs*/*.json"]
